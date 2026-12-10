@@ -1,0 +1,4 @@
+aiogram>=3.15,<4
+aiosqlite>=0.20
+tzdata>=2024.1
+pillow>=10.1

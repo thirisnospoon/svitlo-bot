@@ -1,0 +1,22 @@
+name: Bug report
+description: Something works incorrectly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what the bot did instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: region
+    attributes:
+      label: Region and queue
+      placeholder: Kyiv, 3.1
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log lines, if you run your own instance.
+      render: text

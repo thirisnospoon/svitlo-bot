@@ -1,0 +1,33 @@
+[project]
+name = "svitlo-bot"
+version = "1.0.0"
+description = "Telegram bot for Ukrainian power outage schedules: YASNO and DTEK data, address lookup, live schedule cards and smart reminders."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE.md" }
+authors = [{ name = "Andrii Yelshyn" }]
+keywords = ["telegram-bot", "aiogram", "ukraine", "power-outage", "blackout", "yasno", "dtek", "kyiv", "electricity"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Framework :: AsyncIO",
+    "Natural Language :: Ukrainian",
+    "Topic :: Communications :: Chat",
+    "License :: Other/Proprietary License",
+]
+
+[project.urls]
+Repository = "https://github.com/thirisnospoon/svitlo-bot"
+Issues = "https://github.com/thirisnospoon/svitlo-bot/issues"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

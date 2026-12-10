@@ -1,0 +1,22 @@
+# docker compose up -d --build
+# docker compose logs -f --tail 100
+name: svitlo
+
+services:
+  bot:
+    build: .
+    image: svitlo-bot:latest
+    container_name: svitlo-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Kyiv
+    volumes:
+      - ./data:/app/data   # SQLite database, street index, map tile cache
+    mem_limit: 512m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

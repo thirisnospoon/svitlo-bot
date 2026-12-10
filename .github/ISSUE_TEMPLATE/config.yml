@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Use the bot
+    url: https://t.me/kyiv_electro_bot
+    about: Open Svitlo in Telegram

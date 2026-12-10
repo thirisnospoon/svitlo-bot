@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Runtime
+.env
+data/
+*.log
+
+# Local scratch
+design/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
