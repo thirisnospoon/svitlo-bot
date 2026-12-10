@@ -1,68 +1,56 @@
-<div align="center">
-
-<img src="docs/schedule-card.png" alt="Svitlo schedule card" width="360" align="right">
-
-# Svitlo ⚡
-
-**Power outage schedules for Ukraine, right in Telegram.**
-
-Find your outage queue by street address, see today's and tomorrow's schedule as a clean card,
-and get a heads-up before the lights go out — for Kyiv, Kyiv region, Dnipro and Odesa.
+# Svitlo
 
 [![CI](https://github.com/thirisnospoon/svitlo-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/thirisnospoon/svitlo-bot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![aiogram](https://img.shields.io/badge/aiogram-3.x-26A5E4?logo=telegram&logoColor=white)
-![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20NC%201.0-orange)](LICENSE.md)
 
-[**Try it → @kyiv_electro_bot**](https://t.me/kyiv_electro_bot)
+Telegram bot that shows power outage schedules in Ukraine. You give it your street address, it
+finds your outage queue and keeps a schedule card for today and tomorrow up to date in the chat,
+with a reminder before the power goes off. Works for Kyiv, Kyiv region, Dnipro and Odesa.
 
-</div>
+Live instance: [@kyiv_electro_bot](https://t.me/kyiv_electro_bot) (interface in Ukrainian).
 
-<br clear="right">
+<p align="center">
+  <img src="docs/schedule-card.png" alt="Schedule card" width="340">
+</p>
 
----
+## Background
 
-## Why
-
-During scheduled blackouts people juggle several sources: the YASNO app, the DTEK website, Telegram
-channels that repost screenshots, and group chats arguing about which one is right. Schedules change
-several times a day, and the queue number for a given building is not obvious.
-
-Svitlo puts all of that into one chat message that keeps itself up to date.
+During scheduled blackouts the same information is spread across the YASNO app, the DTEK website
+and a dozen Telegram channels reposting screenshots. Schedules change several times a day, the
+sources don't always agree, and it's not obvious which queue a building belongs to. I wanted one
+message in Telegram that just tells me when the lights go out at home.
 
 ## Features
 
-- **Address lookup.** Type a street and house number the way you would say it — `хрещатик 22`,
-  `лобановского 33`, typos and Russian spelling included. The bot finds the building, shows it on an
-  OpenStreetMap preview and resolves the outage queue automatically.
-- **Live schedule card.** Today and tomorrow are rendered as a minimal, phone-friendly image: a
-  12-hour bar per half of the day, a list of outage windows, and a "now" marker. The open card
-  refreshes itself every minute without notifications.
-- **Smart source merging.** YASNO and DTEK data are combined: the freshest schedule wins, a source
-  that lags behind is ignored, and half-hours where fresh sources disagree are marked as *possible*.
-- **Reminders that don't spam.** A notification *is* the schedule card, moved to the bottom of the
-  chat with a short caption and a live countdown ("power off in 25 min"). Older messages are
-  deleted, repeated alerts are merged, and the chat always ends with one up-to-date card.
-- **Pinned status.** A pinned line such as `🟢 Power on until 18:00` that is edited in place only
-  when the state actually changes.
-- **Up to five addresses.** Home, work, parents — each with its own queue, label and alerts.
-- **Quiet hours, morning digest, change alerts** for tomorrow's schedule and emergency outages.
-- **Zero-maintenance hosting.** One small container, SQLite storage, bounded memory and log size.
+- Address search that tolerates typos and Russian spelling (`лобановского 33` finds
+  `просп. Лобановського Валерія, 33`), with an OpenStreetMap preview to confirm the building.
+- Schedule card rendered as an image: a bar for each half of the day, the outage windows and a
+  "now" marker. The open card refreshes every minute, silently.
+- YASNO and DTEK data merged into one timeline. The most recently published schedule wins, a
+  source that hasn't updated yet is ignored, and slots where fresh sources disagree are shown as
+  "possible".
+- Reminders before outages and when power returns, alerts when tomorrow's schedule appears or
+  changes, emergency outages, a morning digest, quiet hours at night.
+- No clutter in the chat. An alert replaces the schedule card at the bottom of the chat with a
+  short caption and a countdown, older bot messages are deleted, and repeated alerts are merged.
+- A pinned status line ("power on until 18:00") that is only edited when the state changes.
+- Up to five saved addresses per user.
 
 ## Coverage
 
-| Region | Schedule sources | Address → queue lookup |
+| Region | Schedule sources | Lookup by address |
 |---|---|---|
-| Kyiv | YASNO, DTEK | ✅ |
-| Kyiv region | DTEK | Manual queue selection |
-| Dnipro region (DTEK) | YASNO, DTEK | ✅ (with settlement) |
-| Dnipro region (CEK) | YASNO | ✅ |
-| Odesa region | DTEK | Manual queue selection |
+| Kyiv | YASNO, DTEK | yes |
+| Kyiv region | DTEK | no, queue is chosen manually |
+| Dnipro region (DTEK) | YASNO, DTEK | yes, with settlement |
+| Dnipro region (CEK) | YASNO | yes |
+| Odesa region | DTEK | no, queue is chosen manually |
 
-DTEK data comes from the community-maintained
-[Outage Data UA](https://github.com/uapowerguardkit/outage-data-ua) dataset.
-YASNO data comes from YASNO's public schedule API.
+DTEK schedules come from the community-maintained
+[Outage Data UA](https://github.com/uapowerguardkit/outage-data-ua) dataset, YASNO schedules and
+the street directory from YASNO's public API.
 
 ## How it works
 
@@ -70,44 +58,44 @@ YASNO data comes from YASNO's public schedule API.
 flowchart LR
     Y[YASNO API] --> E
     O[Outage Data UA] --> E
-    E[Engine<br/>poll + merge] --> S[(SQLite)]
-    E --> J[Scheduler<br/>reminders, status]
-    A[Address index<br/>+ fuzzy search] --> H
-    H[Handlers<br/>aiogram FSM] --> U[UI layer<br/>one live card]
+    E[Engine: poll and merge] --> S[(SQLite)]
+    E --> J[Scheduler]
+    A[Street index and search] --> H[Handlers]
+    H --> U[Chat panel]
     J --> U
+    C[Card renderer] --> U
     U --> T((Telegram))
-    C[Chart renderer<br/>Pillow] --> U
 ```
 
-- **`bot/engine.py`, `bot/merge.py`** — poll every source on an interval and merge them into one
-  half-hour timeline per queue. Conflicts and stale data are resolved by publication time.
-- **`bot/addrdb.py`, `bot/search.py`** — a local street index built from the YASNO directory (the
-  API caps results at 20, so it is crawled by prefix) with clustering of duplicate street records
-  and typo-tolerant ranking. Street IDs are re-validated on selection, so upstream renumbering does
-  not break lookups.
-- **`bot/chart.py`** — renders the schedule card with Pillow at 2× supersampling.
-- **`bot/ui.py`** — keeps a single "panel" message per chat: edits in place, re-posts it to the
-  bottom when an alert fires, and cleans up older messages before Telegram's 48-hour delete window
-  closes.
-- **`bot/jobs.py`** — a one-tick scheduler for reminders, morning digests, pinned status and the
-  minute-by-minute card refresh.
+`engine.py` and `merge.py` poll the sources and reconcile them into a half-hour timeline per
+queue, deciding by publication time which one to trust.
 
-## Quick start
+`addrdb.py` and `search.py` hold a local copy of the YASNO street directory. The API returns at
+most 20 results per query, so the directory is crawled by prefix and refreshed weekly. Duplicate
+records of the same street are grouped, and street IDs are checked against YASNO again when a user
+picks a street, because YASNO occasionally renumbers the whole directory.
 
-### Docker (recommended)
+`chart.py` draws the card with Pillow. `ui.py` keeps one message per chat that is edited in place
+and moved to the bottom when an alert fires; it also re-posts the card before Telegram's 48-hour
+limit on deleting bot messages runs out. `jobs.py` runs reminders, digests, the pinned status and
+the per-minute refresh from a single tick.
+
+## Running it
+
+With Docker:
 
 ```bash
 git clone https://github.com/thirisnospoon/svitlo-bot.git
 cd svitlo-bot
-cp .env.example .env        # put your BOT_TOKEN from @BotFather here
+cp .env.example .env        # set BOT_TOKEN
 docker compose up -d --build
 docker compose logs -f
 ```
 
-Data lives in `./data` (SQLite database, street index, map tile cache). The container is limited
-to 512 MB RAM and half a CPU, and logs rotate at 3 × 10 MB.
+Everything the bot stores goes to `./data`: the SQLite database, the street index and cached map
+tiles. The compose file limits the container to 512 MB of memory and rotates logs.
 
-### Local
+Without Docker:
 
 ```bash
 python3.12 -m venv .venv
@@ -117,14 +105,13 @@ cp .env.example .env
 python -m bot
 ```
 
-On first start the bot builds the Kyiv street index in the background (a few minutes). You can
-also build it ahead of time with `python -m bot.harvest kyiv`.
+On first start the Kyiv street index is built in the background, which takes a few minutes. To
+build it up front run `python -m bot.harvest kyiv`.
 
-> [!IMPORTANT]
-> Telegram delivers updates to one poller per token. Don't run a local copy with the same token
-> as a deployed one.
+Telegram delivers updates to only one poller per token, so don't run a local copy with the token
+of a deployed bot.
 
-### Try it without Telegram
+There is also a small CLI that prints what the bot would show, without Telegram:
 
 ```bash
 python -m bot.demo                          # source status and queue 1.1 in Kyiv
@@ -134,27 +121,19 @@ python -m bot.demo --address "Хрещатик 22"  # resolve an address and pri
 
 ## Configuration
 
-| Variable | Default | Description |
+| Variable | Default | |
 |---|---|---|
-| `BOT_TOKEN` | — | Bot token from [@BotFather](https://t.me/BotFather). Required. |
-| `ADMIN_IDS` | — | Comma-separated Telegram user IDs allowed to use `/stats`. |
-| `DB_PATH` | `data/svitlo.sqlite3` | SQLite database location. |
-| `REFRESH_SECONDS` | `120` | How often schedule sources are polled (minimum 60). |
-| `TICK_SECONDS` | `20` | Scheduler resolution for reminders and status updates. |
-| `LOG_LEVEL` | `INFO` | Standard Python logging level. |
+| `BOT_TOKEN` | | Token from [@BotFather](https://t.me/BotFather), required |
+| `ADMIN_IDS` | | Comma-separated Telegram user IDs that can use `/stats` |
+| `DB_PATH` | `data/svitlo.sqlite3` | Database location |
+| `REFRESH_SECONDS` | `120` | Source polling interval, at least 60 |
+| `TICK_SECONDS` | `20` | Scheduler resolution |
+| `LOG_LEVEL` | `INFO` | |
 
-## Bot commands
+## Commands
 
-| Command | |
-|---|---|
-| `/start` | Main menu |
-| `/today`, `/tomorrow` | Schedule card for the primary address |
-| `/addresses` | Manage saved addresses |
-| `/settings` | Reminder lead time, quiet hours, morning digest |
-| `/help` | How it works |
-| `/stats` | Usage statistics (admins only) |
-
-The bot's interface is in Ukrainian.
+`/start` main menu, `/today` and `/tomorrow` schedule for the primary address, `/addresses` saved
+addresses, `/settings` reminders and quiet hours, `/help`, and `/stats` for admins.
 
 ## Development
 
@@ -164,47 +143,41 @@ pytest -q
 ruff check .
 ```
 
-The test suite drives the real aiogram dispatcher against a fake Telegram session and fake data
-sources, so full user flows — onboarding, address search, reminders, card refresh, cleanup — run
-offline in a few seconds.
+The flow tests run the real aiogram dispatcher against a fake Telegram session and fake data
+sources, so onboarding, address search, reminders and message cleanup are all covered offline.
 
 ```
 bot/
-├── __main__.py       entry point, wiring
-├── engine.py         polling and caching of schedule sources
-├── merge.py          source reconciliation
-├── sources/          YASNO and Outage Data UA clients
-├── addrdb.py         local street index and crawler
-├── search.py         fuzzy street / house matching
-├── address_flow.py   address onboarding dialog
-├── handlers.py       commands and callbacks
-├── ui.py             single-panel chat model, alerts
-├── jobs.py           scheduler
-├── chart.py          schedule card renderer
-├── render.py         message texts
-├── geo.py            Nominatim geocoding with cache
-├── staticmap.py      OSM static map previews
-└── store.py          SQLite persistence
+  __main__.py      entry point
+  engine.py        source polling and caching
+  merge.py         source reconciliation
+  sources/         YASNO and Outage Data UA clients
+  addrdb.py        street index and crawler
+  search.py        street and house matching
+  address_flow.py  address dialog
+  handlers.py      commands and callbacks
+  ui.py            chat panel and alerts
+  jobs.py          scheduler
+  chart.py         card renderer
+  render.py        message texts
+  geo.py           Nominatim geocoding
+  staticmap.py     map previews
+  store.py         SQLite storage
 ```
 
-## Data sources and fair use
+## Notes on data
 
-- Schedules are fetched on a modest interval and cached; nothing is scraped from sites that ask
-  automated clients not to.
-- Geocoding uses [OpenStreetMap Nominatim](https://nominatim.org/) within its usage policy
-  (≤ 1 request per second, results cached). Map tiles © OpenStreetMap contributors.
-- This project is not affiliated with YASNO, DTEK or any energy company. Schedules are shown as
-  published; always follow official announcements.
+Sources are polled at a modest interval and cached. Sites protected against automated access are
+not scraped. Geocoding goes through [Nominatim](https://nominatim.org/) at no more than one
+request per second with results cached; map tiles are from OpenStreetMap, © OpenStreetMap
+contributors.
+
+This project is not affiliated with YASNO, DTEK or any energy company. Schedules are shown as
+published; follow official announcements.
 
 ## License
 
-Svitlo is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
-
-You are free to read, run, modify and share it for personal, educational, research and other
-**noncommercial** purposes. Selling it, offering it as a paid service, or using it in a commercial
-product is **not** permitted without a separate commercial license — reach out via
-[GitHub issues](https://github.com/thirisnospoon/svitlo-bot/issues) if you are interested.
-
-<div align="center">
-<sub>Made in Kyiv, between blackouts. Слава Україні 🇺🇦</sub>
-</div>
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can use, modify and share the code for personal,
+educational and other noncommercial purposes. Commercial use, including selling it or running it
+as a paid service, requires a separate license. Open an
+[issue](https://github.com/thirisnospoon/svitlo-bot/issues) if you're interested.
